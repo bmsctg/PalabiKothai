@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createBorderPanoramaTexture } from './BorderArtwork.js';
+import { createBorderPanoramaTexture, createFeatherMask } from './BorderArtwork.js';
 import { RunnerCharacter, createChaserPair } from './Character.js';
 import {
   WorldBuilder,
@@ -71,7 +71,10 @@ export class Game {
     this.sunLight = new THREE.DirectionalLight(0xffc982, 1.85);
     this.sunLight.position.set(18, 28, -14);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    const bigScreen = Math.min(window.innerWidth, window.innerHeight) > 700;
+    this.sunLight.shadow.mapSize.set(bigScreen ? 2048 : 1024, bigScreen ? 2048 : 1024);
+    this.sunLight.shadow.bias = -0.0006;
+    this.sunLight.shadow.normalBias = 0.02;
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 85;
     const d = 24;
@@ -102,13 +105,15 @@ export class Game {
       bgTex.colorSpace = THREE.SRGBColorSpace;
       const backdropMat = new THREE.MeshBasicMaterial({
         map: bgTex,
+        alphaMap: createFeatherMask(),
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.5,
         fog: false,
         depthWrite: false
       });
-      const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(140, 62), backdropMat);
-      backdrop.position.set(0, 20, -128);
+      // Kept fully inside the sky cylinder (radius 135) so its feathered edges aren't clipped
+      const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(104, 46), backdropMat);
+      backdrop.position.set(0, 12, -120);
       this.skyCylinder.add(backdrop);
     });
   }
@@ -150,7 +155,28 @@ export class Game {
     this.camWorldPos = new THREE.Vector3(0, 4.2, 7.5);
     this.playerWorldPos = new THREE.Vector3(0, 0, -3);
     this.lastBannerTurnId = -1;
+    this.chantCooldown = 1.5;
   }
+
+  /** When the runner nears a crowd, they chant "Apa, go away!" (throttled). */
+  _updateCrowdChant(dt) {
+    this.chantCooldown -= dt;
+    if (this.chantCooldown > 0) return;
+    const segs = [this.world.segments[this.currentSegIdx], this.world.segments[this.currentSegIdx + 1]];
+    for (const seg of segs) {
+      if (!seg || !seg.crowds) continue;
+      for (const c of seg.crowds) {
+        c.group.getWorldPosition(this._tmpCrowdPos);
+        if (this._tmpCrowdPos.distanceToSquared(this.playerWorldPos) < 16 * 16) {
+          this.sound.playCrowdChant();
+          this.chantCooldown = 5.5;
+          return;
+        }
+      }
+    }
+  }
+
+  _tmpCrowdPos = new THREE.Vector3();
 
   _positionIdleScene() {
     this.character.root.position.set(0, 0, -4);
@@ -179,6 +205,7 @@ export class Game {
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    this.sound.stopChant();
     this.callbacks.onStateChange('paused');
   }
 
@@ -282,6 +309,7 @@ export class Game {
 
     if (this.state === 'menu') {
       this.character.update(dt, { mode: 'idle', speed: 0, laneLean: 0 });
+      this.world.update(now * 0.001);
       this.camera.position.x = Math.sin(now * 0.0005) * 1.4;
       this.camera.lookAt(0, 1.35, -3.5);
       this.renderer.render(this.scene, this.camera);
@@ -295,6 +323,7 @@ export class Game {
 
     if (this.state === 'gameover') {
       this.character.update(dt, { mode: 'gameover', speed: 0, laneLean: 0 });
+      this.world.update(now * 0.001);
       this.particles.update(dt);
       this.renderer.render(this.scene, this.camera);
       return;
@@ -406,6 +435,10 @@ export class Game {
     const desiredChaserDist = this.stumbleTimer > 0 || this.distance < 32 ? 2.8 : 11.5;
     this.chaserDist = THREE.MathUtils.lerp(this.chaserDist, desiredChaserDist, dt * 3.0);
     this.chasers.userData.update(timeSec);
+
+    // Roadside protesters
+    this.world.update(timeSec);
+    this._updateCrowdChant(dt);
 
     // Particles
     this.particles.update(dt);
@@ -715,6 +748,7 @@ export class Game {
     this.state = 'gameover';
     this.shakeTimer = 0.45;
     this.sound.stopMusic();
+    this.sound.stopChant();
     this.sound.playGameOver();
     this.particles.emitImpact(this.playerWorldPos, 0xef4444);
 

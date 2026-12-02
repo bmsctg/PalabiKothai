@@ -304,15 +304,27 @@ html, body, #app {
 }
 
 .game-title {
+  font-family: "Hind Siliguri", "Noto Sans Bengali", "Nirmala UI", "Vrinda", sans-serif;
   font-size: clamp(52px, 12vw, 76px);
-  font-weight: 950;
-  line-height: 0.95;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  padding-top: 0.08em;
   background: linear-gradient(180deg, #ffffff 0%, #ffd166 65%, #f59e0b 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 6px 18px rgba(245, 158, 11, 0.35));
+}
+
+.game-title-dash {
+  display: none;
+}
+
+.game-title-sub {
+  display: block;
+  font-size: 0.52em;
+  line-height: 1.2;
 }
 
 .game-subtitle {

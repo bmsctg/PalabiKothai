@@ -1,4 +1,4 @@
-# APA — Border Dash (Temple Run-Style 3D Endless Runner)
+# আপা - পালাবি কোথায় ! (3D Endless Runner)
 
 **APA** (*পালাবি কোথায়?*) is a browser-based 3D endless runner game inspired by *Temple Run*, playable on both **mobile (touch swipe & optional on-screen buttons)** and **computer (keyboard)**.
 

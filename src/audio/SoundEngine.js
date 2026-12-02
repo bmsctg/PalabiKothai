@@ -67,6 +67,7 @@ export class SoundEngine {
 
   setSfxEnabled(enabled) {
     this.sfxEnabled = enabled;
+    if (!enabled) this.stopChant();
     if (this.sfxGain && this.ctx) {
       this.sfxGain.gain.setTargetAtTime(enabled ? 0.72 : 0, this.ctx.currentTime, 0.03);
     }
@@ -197,6 +198,77 @@ export class SoundEngine {
       gain.connect(this.musicGain);
       osc.start(t);
       osc.stop(t + 0.15);
+    }
+  }
+
+  /**
+   * Crowd jeer: a swelling roar of voices plus the chant "Apa, go away!"
+   * spoken through the browser's speech synthesis (when available).
+   */
+  playCrowdChant() {
+    if (!this._canSfx() || !this._noiseBuffer) return;
+    const t = this.ctx.currentTime;
+
+    // Crowd roar: two band-passed noise layers with a swell
+    [[520, 0.9], [1150, 1.6]].forEach(([freq, q], i) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this._noiseBuffer;
+      src.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = this.ctx.createGain();
+      const peak = i === 0 ? 0.22 : 0.12;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(peak, t + 0.35);
+      gain.gain.setValueAtTime(peak, t + 1.1);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.0);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start(t, Math.random() * 0.5);
+      src.stop(t + 2.05);
+    });
+
+    // Rhythmic shout pulses: "A-pa | go a-way!"
+    const beats = [0, 0.16, 0.42, 0.58, 0.74];
+    beats.forEach((b, i) => {
+      const osc = this.ctx.createOscillator();
+      const formant = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      const base = 190 + (i % 2) * 30;
+      osc.frequency.setValueAtTime(base, t + b);
+      osc.frequency.linearRampToValueAtTime(base * 0.85, t + b + 0.14);
+      formant.type = 'bandpass';
+      formant.frequency.value = i === 0 || i === 3 ? 800 : 1100;
+      formant.Q.value = 3;
+      gain.gain.setValueAtTime(0.0001, t + b);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + b + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + b + 0.15);
+      osc.connect(formant);
+      formant.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(t + b);
+      osc.stop(t + b + 0.16);
+    });
+
+    // Spoken chant
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    if (synth && typeof SpeechSynthesisUtterance !== 'undefined' && !synth.speaking) {
+      const line = Math.random() < 0.5 ? 'Apa, go away!' : 'Go away, Apa!';
+      const u = new SpeechSynthesisUtterance(line);
+      u.rate = 1.15;
+      u.pitch = 0.8 + Math.random() * 0.5;
+      u.volume = 0.8;
+      synth.speak(u);
+    }
+  }
+
+  stopChant() {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
     }
   }
 

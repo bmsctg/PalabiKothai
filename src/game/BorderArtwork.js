@@ -272,3 +272,134 @@ export function createBorderSignTexture(text = 'BORDER') {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * Tileable grass texture: mottled greens with blade flecks and dry patches.
+ */
+export function createGrassTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#2f5a35';
+  ctx.fillRect(0, 0, size, size);
+
+  // Soft mottling (drawn wrapped so the tile is seamless)
+  const blob = (x, y, r, color) => {
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        g.addColorStop(0, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+      }
+    }
+  };
+  for (let i = 0; i < 26; i++) {
+    const tone = i % 3 === 0 ? 'rgba(96,128,58,0.35)' : i % 3 === 1 ? 'rgba(20,52,30,0.4)' : 'rgba(64,102,52,0.3)';
+    blob(Math.random() * size, Math.random() * size, 20 + Math.random() * 40, tone);
+  }
+
+  // Grass blade flecks
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const light = Math.random() < 0.5;
+    ctx.strokeStyle = light ? 'rgba(150,190,100,0.35)' : 'rgba(10,35,18,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (Math.random() - 0.5) * 2, y - 2 - Math.random() * 4);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Tileable Bengal paddy field: rows of rice seedlings over glinting water.
+ */
+export function createPaddyTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Muddy water base with sky glints
+  ctx.fillStyle = '#3d5a3c';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(245, 190, 120, ${0.05 + Math.random() * 0.08})`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 6 + Math.random() * 14, 1.5);
+  }
+
+  // Seedling rows (run along the road direction)
+  const rows = 8;
+  for (let r = 0; r < rows; r++) {
+    const x = (r + 0.5) * (size / rows);
+    for (let y = 0; y < size; y += 6) {
+      const jitter = (Math.random() - 0.5) * 3;
+      const shade = 90 + Math.floor(Math.random() * 60);
+      ctx.strokeStyle = `rgb(${shade - 40}, ${shade + 50}, ${shade - 50})`;
+      ctx.lineWidth = 1.2;
+      for (let b = -1; b <= 1; b++) {
+        ctx.beginPath();
+        ctx.moveTo(x + jitter, y + 4);
+        ctx.lineTo(x + jitter + b * 3, y - 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Raised earthen bund (ail) across the field
+  ctx.fillStyle = 'rgba(92, 72, 48, 0.85)';
+  ctx.fillRect(0, size - 10, size, 10);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Alpha mask with feathered edges, so a picture card melts into the sky.
+ */
+export function createFeatherMask() {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  const smooth = (e0, e1, x) => {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = x / (w - 1);
+      const v = y / (h - 1);
+      const edgeX = smooth(0, 0.28, Math.min(u, 1 - u));
+      const top = smooth(0, 0.3, v);
+      const bottom = smooth(0, 0.4, 1 - v);
+      const a = Math.round(255 * edgeX * top * bottom);
+      const k = (y * w + x) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = a;
+      img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(canvas);
+}

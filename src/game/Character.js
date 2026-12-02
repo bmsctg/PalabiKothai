@@ -36,6 +36,10 @@ export class RunnerCharacter {
       color: 0x9b1c31, // Crimson-maroon Jamdanee border
       roughness: 0.55
     });
+    const sareeAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xc2410c, // Burnt-orange Jamdanee motif weave
+      roughness: 0.6
+    });
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       roughness: 0.3,
@@ -75,23 +79,34 @@ export class RunnerCharacter {
     this.hips.position.y = 0.88;
     this.bodyPivot.add(this.hips);
 
-    // Lower saree pleated skirt (tapered cylinder, open enough at bottom for striding feet)
-    const skirtGeo = new THREE.CylinderGeometry(0.24, 0.33, 0.72, 14);
-    const skirt = new THREE.Mesh(skirtGeo, sareeBaseMat);
-    skirt.position.y = -0.34;
+    // Upper saree drape (waist to knee)
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.31, 0.62, 16), sareeBaseMat);
+    skirt.position.y = -0.24;
     skirt.castShadow = true;
     this.hips.add(skirt);
 
-    // Crimson & gold lower border band on saree
-    const borderGeo = new THREE.CylinderGeometry(0.315, 0.334, 0.11, 14);
-    const lowerBorder = new THREE.Mesh(borderGeo, sareeBorderMat);
-    lowerBorder.position.y = -0.65;
-    this.hips.add(lowerBorder);
+    // Tucked waistband
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.08, 16), sareeBorderMat);
+    waist.position.y = 0.05;
+    this.hips.add(waist);
 
-    const goldTrimGeo = new THREE.CylinderGeometry(0.31, 0.318, 0.028, 14);
-    const goldTrim = new THREE.Mesh(goldTrimGeo, goldMat);
-    goldTrim.position.y = -0.59;
-    this.hips.add(goldTrim);
+    // Fan of front pleats (kuchi) in alternating ivory / orange
+    for (let i = -2; i <= 2; i++) {
+      const pleat = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.6, 0.03),
+        i % 2 === 0 ? sareeBaseMat : sareeAccentMat
+      );
+      pleat.position.set(i * 0.055, -0.25, -0.27);
+      pleat.rotation.x = -0.13;
+      pleat.rotation.z = -i * 0.06;
+      this.hips.add(pleat);
+    }
+
+    // Diagonal border wrap around the hips
+    const hipWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.3, 0.07, 16), sareeBorderMat);
+    hipWrap.position.y = -0.33;
+    hipWrap.rotation.z = 0.18;
+    this.hips.add(hipWrap);
 
     // --- LEGS & SANDALS ---
     this.leftLeg = new THREE.Group();
@@ -103,17 +118,29 @@ export class RunnerCharacter {
     this.hips.add(this.rightLeg);
 
     const buildLeg = (group) => {
-      const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.65, 8), sareeBaseMat);
-      calf.position.y = -0.36;
-      calf.castShadow = true;
-      group.add(calf);
+      // Full-length saree panel flaring to the ankle (swings with each stride)
+      const panel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.62, 12), sareeBaseMat);
+      panel.position.y = -0.4;
+      panel.castShadow = true;
+      group.add(panel);
 
-      const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.12, 8), skinMat);
-      ankle.position.y = -0.68;
+      // Crimson hem border with gold zari line and woven motif band
+      const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.197, 0.205, 0.1, 12), sareeBorderMat);
+      hem.position.y = -0.67;
+      group.add(hem);
+      const zari = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.193, 0.025, 12), goldMat);
+      zari.position.y = -0.605;
+      group.add(zari);
+      const motif = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.178, 0.04, 12), sareeAccentMat);
+      motif.position.y = -0.5;
+      group.add(motif);
+
+      const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 8), skinMat);
+      ankle.position.y = -0.74;
       group.add(ankle);
 
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.24), sandalMat);
-      foot.position.set(0, -0.75, -0.05);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.22), sandalMat);
+      foot.position.set(0, -0.77, -0.06);
       foot.castShadow = true;
       group.add(foot);
     };
@@ -131,14 +158,16 @@ export class RunnerCharacter {
     this.torso.add(chest);
 
     // Diagonal saree sash across chest (from right hip to left shoulder)
-    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.58, 0.14), sareeBaseMat);
-    sash.position.set(-0.02, 0.29, 0.08);
+    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 0.06), sareeBaseMat);
+    sash.position.set(-0.03, 0.28, -0.205);
+    sash.rotation.x = -0.06;
     sash.rotation.z = 0.38;
     sash.castShadow = true;
     this.torso.add(sash);
 
-    const sashBorder = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.60, 0.155), sareeBorderMat);
-    sashBorder.position.set(0.09, 0.29, 0.085);
+    const sashBorder = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.07), sareeBorderMat);
+    sashBorder.position.set(0.07, 0.28, -0.212);
+    sashBorder.rotation.x = -0.06;
     sashBorder.rotation.z = 0.38;
     this.torso.add(sashBorder);
 
@@ -152,26 +181,50 @@ export class RunnerCharacter {
     this.torso.add(necklace);
 
     // --- ARTICULATED FLOWING PALLU (ANCHAL) ---
+    // Falls from the left shoulder and streams behind her as she runs.
+    const PALLU_SEGS = 6;
     let parentNode = this.torso;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < PALLU_SEGS; i++) {
       const node = new THREE.Group();
       if (i === 0) {
-        node.position.set(-0.2, 0.52, 0.12);
+        node.position.set(-0.16, 0.56, 0.14);
       } else {
-        node.position.set(0, 0, 0.28);
+        node.position.set(0, 0, 0.24);
       }
+      const width = 0.36 + i * 0.015;
+      const isEnd = i >= PALLU_SEGS - 2;
       const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.26 - i * 0.02, 0.03, 0.3),
-        i === 2 ? sareeBorderMat : sareeBaseMat
+        new THREE.BoxGeometry(width, 0.025, 0.25),
+        isEnd ? sareeBorderMat : sareeBaseMat
       );
-      panel.position.set(0, -0.02, 0.15);
+      panel.position.set(0, -0.02, 0.12);
       panel.castShadow = true;
       node.add(panel);
 
-      if (i < 2) {
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.3), sareeBorderMat);
-        trim.position.set(0.11 - i * 0.01, -0.02, 0.15);
-        node.add(trim);
+      if (!isEnd) {
+        // Crimson borders on both edges, gold zari line inside one
+        for (const edge of [-1, 1]) {
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.25), sareeBorderMat);
+          trim.position.set(edge * (width / 2 - 0.025), -0.02, 0.12);
+          node.add(trim);
+        }
+        const zari = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.032, 0.25), goldMat);
+        zari.position.set(width / 2 - 0.06, -0.02, 0.12);
+        node.add(zari);
+      } else {
+        // Woven gold band across the decorated pallu end
+        const band = new THREE.Mesh(new THREE.BoxGeometry(width + 0.005, 0.03, 0.04), goldMat);
+        band.position.set(0, -0.02, 0.12);
+        node.add(band);
+      }
+
+      if (i === PALLU_SEGS - 1) {
+        // Tassel fringe at the very end
+        for (let k = 0; k < 7; k++) {
+          const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.09), goldMat);
+          tassel.position.set(-width / 2 + 0.03 + k * ((width - 0.06) / 6), -0.02, 0.29);
+          node.add(tassel);
+        }
       }
 
       parentNode.add(node);
@@ -258,6 +311,31 @@ export class RunnerCharacter {
     bunRing.position.z = -0.02;
     this.hairBun.add(bunRing);
     this.head.add(this.hairBun);
+
+    // Ghomta: the saree's end drawn over the head, framing the face
+    const ghomta = new THREE.Group();
+    ghomta.position.set(0, 0.17, 0.03);
+    ghomta.rotation.x = 0.62;
+    const hood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.25, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      sareeBaseMat
+    );
+    hood.scale.set(1.02, 1.0, 1.18);
+    hood.castShadow = true;
+    ghomta.add(hood);
+    const hoodBorder = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.014, 6, 24), sareeBorderMat);
+    hoodBorder.rotation.x = Math.PI / 2;
+    hoodBorder.scale.set(1.02, 1.18, 1.0);
+    ghomta.add(hoodBorder);
+    this.head.add(ghomta);
+    this.hairBun.visible = false; // bun sits under the ghomta
+
+    // Drape falling from the head down the back to the shoulders
+    const backDrape = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.05), sareeBaseMat);
+    backDrape.position.set(0, -0.02, 0.21);
+    backDrape.rotation.x = 0.12;
+    backDrape.castShadow = true;
+    this.head.add(backDrape);
 
     // Nose & gentle smile (facing -Z)
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.06, 6), skinMat);
@@ -477,8 +555,8 @@ export class RunnerCharacter {
   _animatePallu(dt, waveFreq, amplitude) {
     const t = performance.now() * 0.001 * waveFreq;
     this.palluNodes.forEach((node, i) => {
-      node.rotation.x = 0.18 + Math.sin(t - i * 1.1) * amplitude * (0.6 + i * 0.25);
-      node.rotation.y = Math.cos(t * 0.7 - i * 0.9) * amplitude * 0.55;
+      node.rotation.x = 0.16 + Math.sin(t - i * 0.95) * amplitude * (0.45 + i * 0.14);
+      node.rotation.y = Math.cos(t * 0.7 - i * 0.8) * amplitude * 0.4;
     });
   }
 }

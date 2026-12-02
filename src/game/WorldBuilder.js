@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import {
   createRoadTexture,
   createBridgeTexture,
-  createBorderSignTexture
+  createBorderSignTexture,
+  createGrassTexture,
+  createPaddyTexture
 } from './BorderArtwork.js';
 import { createCoinMesh, createPowerupMesh } from './Collectibles.js';
+import { createCrowdCluster } from './Crowd.js';
 
 export const LANE_WIDTH = 2.2;
 export const ROAD_WIDTH = 7.6;
@@ -37,13 +40,21 @@ export class WorldBuilder {
     this.roadTex.repeat.set(1, 3);
     this.bridgeTex = createBridgeTexture();
     this.bridgeTex.repeat.set(1, 6);
+    this.grassTex = createGrassTexture();
+    this.grassTex.repeat.set(6, 6);
+    this.fieldGrassTex = this.grassTex.clone();
+    this.fieldGrassTex.repeat.set(4, 4);
+    this.paddyTex = createPaddyTexture();
+    this.paddyTex.repeat.set(5, 4);
 
     this.mats = {
       road: new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: 0.9 }),
       turnRoad: new THREE.MeshStandardMaterial({ color: 0x5c4b3b, roughness: 0.9 }),
       bridge: new THREE.MeshStandardMaterial({ map: this.bridgeTex, roughness: 0.85 }),
-      grass: new THREE.MeshStandardMaterial({ color: 0x264b2f, roughness: 0.95 }),
-      paddy: new THREE.MeshStandardMaterial({ color: 0x3b7a3e, roughness: 0.9 }),
+      grass: new THREE.MeshStandardMaterial({ map: this.grassTex, color: 0xb8c8b0, roughness: 0.95 }),
+      fieldGrass: new THREE.MeshStandardMaterial({ map: this.fieldGrassTex, color: 0xc8d4c0, roughness: 0.95 }),
+      paddy: new THREE.MeshStandardMaterial({ map: this.paddyTex, roughness: 0.55, metalness: 0.05 }),
+      coilWire: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.8 }),
       water: new THREE.MeshStandardMaterial({
         color: 0x164e63,
         roughness: 0.2,
@@ -235,7 +246,7 @@ export class WorldBuilder {
       for (const side of [-1, 1]) {
         const field = new THREE.Mesh(
           new THREE.PlaneGeometry(24, len),
-          side < 0 ? this.mats.paddy : this.mats.grass
+          side < 0 ? this.mats.paddy : this.mats.fieldGrass
         );
         field.rotation.x = -Math.PI / 2;
         field.position.set(side * (ROAD_WIDTH / 2 + 12), -0.05, -len / 2);
@@ -247,6 +258,8 @@ export class WorldBuilder {
       this._addBorderFence(group, -1, len);
       this._addSceneryProps(group, len, theme === 'checkpoint');
     }
+
+    const crowds = isBridge ? [] : this._addCrowds(group, len, theme === 'checkpoint');
 
     const obstacles = [];
     const collectibles = [];
@@ -278,8 +291,41 @@ export class WorldBuilder {
       length: len,
       group,
       obstacles,
-      collectibles
+      collectibles,
+      crowds
     };
+  }
+
+  /**
+   * Protesters lining the road shouting "APA GO AWAY!".
+   * Right side stands on the open shoulder; left side shouts from behind the fence.
+   */
+  _addCrowds(group, len, isCheckpoint) {
+    const crowds = [];
+    const spawn = (side, x, z, count) => {
+      const c = createCrowdCluster(side, count);
+      c.group.position.set(x, 0, z);
+      group.add(c.group);
+      crowds.push(c);
+    };
+    if (isCheckpoint || Math.random() < 0.75) {
+      spawn(1, ROAD_WIDTH / 2 + 2.6, -12 - Math.random() * 3, 6 + Math.floor(Math.random() * 4));
+    }
+    if (isCheckpoint || Math.random() < 0.5) {
+      spawn(-1, -(ROAD_WIDTH / 2 + 2.3), -3 - Math.random() * 3, 5 + Math.floor(Math.random() * 3));
+    }
+    return crowds;
+  }
+
+  /** Animate every visible crowd (main path plus unresolved T-junction branches). */
+  update(t) {
+    const visit = (seg) => {
+      if (!seg) return;
+      if (seg.crowds) for (const c of seg.crowds) c.update(t);
+      if (seg.leftBranch) seg.leftBranch.forEach(visit);
+      if (seg.rightBranch) seg.rightBranch.forEach(visit);
+    };
+    this.segments.forEach(visit);
   }
 
   _buildTurnSegment(origin, dir, turnDir) {
@@ -456,14 +502,28 @@ export class WorldBuilder {
       group.add(wire);
     }
 
-    // Top barbed coil cylinder
-    const coil = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.24, len, 6, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, wireframe: true })
-    );
-    coil.rotation.x = Math.PI / 2;
-    coil.position.set(x - side * 0.2, 2.8, -len / 2);
+    // Concertina razor-wire coil along the top
+    const coil = new THREE.Mesh(this._getCoilGeometry(len), this.mats.coilWire);
+    coil.position.set(x - side * 0.2, 2.8, 0);
     group.add(coil);
+  }
+
+  _getCoilGeometry(len) {
+    this._coilCache = this._coilCache || new Map();
+    if (!this._coilCache.has(len)) {
+      const turns = Math.round(len * 3.5);
+      const r = 0.22;
+      const pts = [];
+      const perTurn = 16;
+      const steps = turns * perTurn;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / perTurn) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -(i / steps) * len));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      this._coilCache.set(len, new THREE.TubeGeometry(curve, steps, 0.01, 3, false));
+    }
+    return this._coilCache.get(len);
   }
 
   _addSceneryProps(group, len, isCheckpoint) {
