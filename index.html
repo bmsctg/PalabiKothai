@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1b2a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>APA — Border Dash</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23006a4e'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23f42a41'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='20' fill='%23ffd166'%3EAPA%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Chaser Danger Vignette -->
+    <div id="danger-vignette" class="danger-vignette hidden"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill score-pill">
+            <span class="stat-label">SCORE</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-pill distance-pill">
+            <span class="stat-label">DIST</span>
+            <span id="hud-distance" class="stat-value">0 m</span>
+          </div>
+          <div class="stat-pill coin-pill">
+            <span class="coin-icon">🪙</span>
+            <span id="hud-coins" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <div id="hud-multiplier" class="multiplier-badge">x1</div>
+          <button id="btn-sound" class="icon-btn" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+          <button id="btn-pause" class="icon-btn" aria-label="Pause Game" title="Pause (P / Esc)">⏸</button>
+        </div>
+      </div>
+
+      <!-- Active Powerups -->
+      <div id="powerup-bars" class="powerup-bars"></div>
+
+      <!-- Turn / Action Cue -->
+      <div id="action-banner" class="action-banner hidden"></div>
+
+      <!-- Mobile Optional On-Screen D-Pad Controls -->
+      <div id="touch-pad" class="touch-pad hidden">
+        <div class="touch-pad-left">
+          <button class="pad-btn" data-action="left" aria-label="Move or Turn Left">◀</button>
+          <button class="pad-btn" data-action="right" aria-label="Move or Turn Right">▶</button>
+        </div>
+        <div class="touch-pad-right">
+          <button class="pad-btn pad-btn-up" data-action="jump" aria-label="Jump">▲</button>
+          <button class="pad-btn pad-btn-down" data-action="slide" aria-label="Slide">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Start Screen -->
+    <div id="screen-start" class="overlay-screen">
+      <div id="start-bg-art" class="start-bg-art"></div>
+      <div class="overlay-card start-card">
+        <div class="game-badge">BORDER ENDLESS RUNNER</div>
+        <h1 class="game-title">APA</h1>
+        <p class="game-subtitle">পালাবি কোথায়? — Sprint across the border trail!</p>
+
+        <div class="record-strip">
+          <div class="record-item">
+            <span class="record-label">BEST SCORE</span>
+            <span id="start-best-score" class="record-val">0</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">BEST DIST</span>
+            <span id="start-best-dist" class="record-val">0 m</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">TOTAL COINS</span>
+            <span id="start-total-coins" class="record-val">🪙 0</span>
+          </div>
+        </div>
+
+        <button id="btn-play" class="primary-btn pulse-btn">▶ TAP OR PRESS SPACE TO RUN</button>
+
+        <div class="settings-row">
+          <label class="toggle-chip">
+            <input type="checkbox" id="chk-music" checked />
+            <span>🎵 Music</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="chk-sfx" checked />
+            <span>🔊 SFX</span>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="chk-dpad" />
+            <span>🎮 Touch Buttons</span>
+          </label>
+        </div>
+
+        <div class="controls-guide">
+          <div class="guide-col">
+            <strong>📱 Mobile</strong>
+            <span>Swipe ◀ ▶ Move / Turn</span>
+            <span>Swipe ▲ Jump · ▼ Slide</span>
+          </div>
+          <div class="guide-col">
+            <strong>💻 Computer</strong>
+            <span>A/D or ◀ ▶ Move / Turn</span>
+            <span>W/▲/Space Jump · S/▼ Slide</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="overlay-card compact-card">
+        <h2>PAUSED</h2>
+        <p class="pause-sub">Catching a breath near the border post...</p>
+        <div class="btn-stack">
+          <button id="btn-resume" class="primary-btn">▶ RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn">↻ RESTART RUN</button>
+          <button id="btn-menu-pause" class="ghost-btn">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="overlay-card gameover-card">
+        <div id="new-record-badge" class="new-record-badge hidden">★ NEW HIGH SCORE! ★</div>
+        <h2>CAUGHT AT THE BORDER!</h2>
+        <p id="gameover-reason" class="gameover-reason">You tripped over a border barricade.</p>
+
+        <div class="summary-grid">
+          <div class="summary-box">
+            <span class="summary-label">FINAL SCORE</span>
+            <span id="go-score" class="summary-val highlight">0</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">DISTANCE</span>
+            <span id="go-distance" class="summary-val">0 m</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">COINS</span>
+            <span id="go-coins" class="summary-val">🪙 0</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">BEST SCORE</span>
+            <span id="go-best" class="summary-val">0</span>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button id="btn-play-again" class="primary-btn">▶ RUN AGAIN (SPACE)</button>
+          <button id="btn-menu-go" class="ghost-btn">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

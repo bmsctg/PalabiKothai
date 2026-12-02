@@ -1,0 +1,17 @@
+{
+  "name": "apa-temple-run",
+  "version": "1.0.0",
+  "description": "Apa - A Temple Run style 3D endless runner game set along the Bangladesh-India border.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
